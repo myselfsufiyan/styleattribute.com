@@ -1,29 +1,80 @@
 /* ==========================================================================
    Style Attribute — shared behaviour (all pages)
    Content is visible by default; animation only enhances it, so a failed
-   CDN load or reduced-motion preference never hides anything.
+   CDN load or a reduced-motion preference never hides anything.
    ========================================================================== */
 (function () {
   'use strict';
 
+  var root = document.documentElement;
   var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   var header = document.querySelector('.site-header');
 
   /* ─── Footer year ─── */
   var yr = document.getElementById('year');
   if (yr) yr.textContent = new Date().getFullYear();
 
-  /* ─── Sticky header condenses on scroll ─── */
-  function onScroll() { header.classList.toggle('is-scrolled', window.scrollY > 24); }
-  window.addEventListener('scroll', onScroll, { passive: true });
+  /* ─── Theme toggle (light by default; choice saved in localStorage) ─── */
+  var themeBtn = document.querySelector('.theme-toggle');
+  var themeMeta = document.querySelector('meta[name="theme-color"]');
+  function applyThemeUi() {
+    var dark = root.getAttribute('data-theme') === 'dark';
+    if (themeBtn) themeBtn.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+    if (themeMeta) themeMeta.setAttribute('content', dark ? '#0a0f1e' : '#ffffff');
+  }
+  applyThemeUi();
+  if (themeBtn) {
+    themeBtn.addEventListener('click', function () {
+      var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      root.classList.add('theme-anim');                       // brief colour fade
+      root.setAttribute('data-theme', next);
+      try { localStorage.setItem('sa-theme', next); } catch (e) { /* private mode */ }
+      applyThemeUi();
+      setTimeout(function () { root.classList.remove('theme-anim'); }, 450);
+    });
+  }
+
+  /* ─── Scroll: header condense, progress bar, back-to-top ─── */
+  var bar = document.querySelector('.progress');
+  var toTop = document.querySelector('.to-top');
+  var ticking = false;
+  function onScroll() {
+    var y = window.scrollY;
+    header.classList.toggle('is-scrolled', y > 24);
+    if (bar) {
+      var max = document.documentElement.scrollHeight - window.innerHeight;
+      bar.style.transform = 'scaleX(' + (max > 0 ? Math.min(y / max, 1) : 0) + ')';
+    }
+    if (toTop) toTop.classList.toggle('is-visible', y > 700);
+    ticking = false;
+  }
+  window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
   onScroll();
+  if (toTop) toTop.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' }); });
+
+  /* ─── Highlight the nav link of the section in view (homepage) ─── */
+  var navLinks = [].slice.call(document.querySelectorAll('.nav-links a[href^="#"]:not(.btn)'));
+  if (navLinks.length && 'IntersectionObserver' in window) {
+    var map = {};
+    navLinks.forEach(function (a) { var s = document.querySelector(a.getAttribute('href')); if (s) map[s.id] = a; });
+    var spy = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (!en.isIntersecting) return;
+        navLinks.forEach(function (a) { a.classList.remove('is-active'); });
+        if (map[en.target.id]) map[en.target.id].classList.add('is-active');
+      });
+    }, { rootMargin: '-45% 0px -50% 0px' });
+    Object.keys(map).forEach(function (id) { spy.observe(document.getElementById(id)); });
+  }
 
   /* ─── Mobile nav: slide-in panel, Esc to close, focus trap ─── */
   var toggle = document.querySelector('.nav-toggle');
   var panel = document.getElementById('nav-panel');
   var backdrop = document.querySelector('.nav-backdrop');
-  var mq = window.matchMedia('(max-width: 820px)');
+  var mq = window.matchMedia('(max-width: 860px)');
 
+  function menuOpen() { return toggle.getAttribute('aria-expanded') === 'true'; }
   function setMenu(open) {
     toggle.setAttribute('aria-expanded', String(open));
     toggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
@@ -32,8 +83,6 @@
     document.body.style.overflow = open ? 'hidden' : '';
     if (open) panel.querySelector('a').focus(); else if (mq.matches) toggle.focus();
   }
-  function menuOpen() { return toggle.getAttribute('aria-expanded') === 'true'; }
-
   toggle.addEventListener('click', function () { setMenu(!menuOpen()); });
   backdrop.addEventListener('click', function () { setMenu(false); });
   panel.addEventListener('click', function (e) { if (e.target.closest('a') && menuOpen()) setMenu(false); });
@@ -41,12 +90,82 @@
     if (!menuOpen()) return;
     if (e.key === 'Escape') { setMenu(false); return; }
     if (e.key !== 'Tab') return;
-    var f = [toggle].concat([].slice.call(panel.querySelectorAll('a')));
+    var f = [].slice.call(panel.querySelectorAll('a')).concat([toggle]);
     var first = f[0], last = f[f.length - 1];
     if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   });
   mq.addEventListener('change', function (e) { if (!e.matches && menuOpen()) setMenu(false); });
+
+  /* ─── Card spotlight follows the cursor ─── */
+  if (finePointer) {
+    document.addEventListener('pointermove', function (e) {
+      var card = e.target.closest && e.target.closest('.card');
+      if (!card) return;
+      var r = card.getBoundingClientRect();
+      card.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+      card.style.setProperty('--my', (e.clientY - r.top) + 'px');
+    }, { passive: true });
+  }
+
+  /* ─── Hero mockup tilts toward the cursor ─── */
+  var mockWrap = document.querySelector('.mock-wrap');
+  if (mockWrap && finePointer && !reduceMotion) {
+    var mock = mockWrap.querySelector('.mock');
+    mockWrap.addEventListener('pointermove', function (e) {
+      var r = mockWrap.getBoundingClientRect();
+      var x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+      mock.style.setProperty('--ry', (x * 10).toFixed(2) + 'deg');
+      mock.style.setProperty('--rx', (-y * 8).toFixed(2) + 'deg');
+    });
+    mockWrap.addEventListener('pointerleave', function () { mock.style.setProperty('--rx', '0deg'); mock.style.setProperty('--ry', '0deg'); });
+  }
+
+  /* ─── Process stepper: accessible tabs, auto-advances until the visitor interacts ─── */
+  var stepper = document.querySelector('.stepper');
+  if (stepper) {
+    var tabs = [].slice.call(stepper.querySelectorAll('[role="tab"]'));
+    var panels = tabs.map(function (t) { return document.getElementById(t.getAttribute('aria-controls')); });
+    var STEP_MS = 6000, current = 0, timer = null, userTook = false;
+    stepper.style.setProperty('--step-ms', STEP_MS + 'ms');
+
+    var select = function (i, focus) {
+      current = i;
+      tabs.forEach(function (t, n) {
+        var on = n === i;
+        t.setAttribute('aria-selected', String(on));
+        t.tabIndex = on ? 0 : -1;
+        t.classList.remove('is-timing');
+        panels[n].hidden = !on;
+      });
+      if (focus) tabs[i].focus();
+      if (!userTook && !reduceMotion) {
+        void tabs[i].offsetWidth;                        // restart the progress animation
+        tabs[i].classList.add('is-timing');
+        clearTimeout(timer);
+        timer = setTimeout(function () { select((current + 1) % tabs.length); }, STEP_MS);
+      }
+    };
+    var stop = function () { userTook = true; clearTimeout(timer); tabs.forEach(function (t) { t.classList.remove('is-timing'); }); };
+
+    tabs.forEach(function (t, i) {
+      t.addEventListener('click', function () { stop(); select(i); });
+      t.addEventListener('keydown', function (e) {
+        var k = e.key, n = null;
+        if (k === 'ArrowDown' || k === 'ArrowRight') n = (i + 1) % tabs.length;
+        else if (k === 'ArrowUp' || k === 'ArrowLeft') n = (i - 1 + tabs.length) % tabs.length;
+        else if (k === 'Home') n = 0; else if (k === 'End') n = tabs.length - 1;
+        if (n !== null) { e.preventDefault(); stop(); select(n, true); }
+      });
+    });
+    // autoplay only while the stepper is on screen
+    if (!reduceMotion && 'IntersectionObserver' in window) {
+      new IntersectionObserver(function (en) {
+        if (userTook) return;
+        if (en[0].isIntersecting) select(current); else { clearTimeout(timer); tabs[current].classList.remove('is-timing'); }
+      }, { threshold: .4 }).observe(stepper);
+    }
+  }
 
   /* ─── Contact form (Formspree, unchanged endpoint) ─── */
   var form = document.getElementById('contactForm');
@@ -74,20 +193,21 @@
   }
 
   /* ─── Motion (GSAP + ScrollTrigger from CDN; skipped if blocked or reduced motion) ─── */
-  var stats = [].slice.call(document.querySelectorAll('[data-count]'));
+  var counters = [].slice.call(document.querySelectorAll('[data-count]'));
   function setCount(el, n) { el.textContent = n + (el.getAttribute('data-suffix') || ''); }
 
   if (reduceMotion || !window.gsap || !window.ScrollTrigger) return;
   gsap.registerPlugin(ScrollTrigger);
 
-  // Hero headline: line-by-line reveal, then the rest of the hero
-  var tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
-  tl.from('.hero .badge', { y: 20, opacity: 0, duration: .6 })
-    .from('.hero h1 .line', { yPercent: 40, opacity: 0, duration: .9, stagger: .12 }, '-=.3')
-    .from('.hero-lead, .hero-actions', { y: 24, opacity: 0, duration: .7, stagger: .12 }, '-=.5')
-    .from('.hero .stats > *', { y: 24, opacity: 0, duration: .6, stagger: .1 }, '-=.4');
+  if (document.querySelector('.hero h1')) {
+    var tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+    tl.from('.hero .badge', { y: 20, opacity: 0, duration: .6, clearProps: 'transform,opacity' })
+      .from('.hero h1 .line', { yPercent: 40, opacity: 0, duration: .9, stagger: .12, clearProps: 'transform,opacity' }, '-=.3')
+      .from('.hero-lead, .hero-actions', { y: 24, opacity: 0, duration: .7, stagger: .12, clearProps: 'transform,opacity' }, '-=.5')
+      .from('.hero .stats > *', { y: 24, opacity: 0, duration: .6, stagger: .1, clearProps: 'transform,opacity' }, '-=.4')
+      .from('.mock', { x: 60, opacity: 0, duration: 1, clearProps: 'transform,opacity' }, 0.3);
+  }
 
-  // Section reveals; groups marked data-stagger animate their children in sequence
   gsap.utils.toArray('[data-stagger]').forEach(function (group) {
     gsap.from(group.children, {
       y: 40, opacity: 0, duration: .8, stagger: .1, ease: 'power3.out', clearProps: 'transform,opacity',
@@ -101,8 +221,7 @@
     });
   });
 
-  // Count-up numbers
-  stats.forEach(function (el) {
+  counters.forEach(function (el) {
     var target = parseInt(el.getAttribute('data-count'), 10);
     var o = { v: 0 };
     setCount(el, 0);
