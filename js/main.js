@@ -167,6 +167,15 @@
     }
   }
 
+  /* ─── FAQ accordion ─── */
+  [].slice.call(document.querySelectorAll('.faq-q')).forEach(function (q) {
+    q.addEventListener('click', function () {
+      var open = q.getAttribute('aria-expanded') !== 'true';
+      q.setAttribute('aria-expanded', String(open));
+      q.closest('.faq-item').classList.toggle('open', open);
+    });
+  });
+
   /* ─── Contact form (Formspree, unchanged endpoint) ─── */
   var form = document.getElementById('contactForm');
   if (form) {
