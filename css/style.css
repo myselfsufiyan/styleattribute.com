@@ -272,7 +272,7 @@ html.theme-anim *, html.theme-anim *::before, html.theme-anim *::after { transit
   box-shadow: var(--shadow-md); font: 700 .8rem var(--font-head); animation: bob 6s ease-in-out infinite; transform: translateZ(60px);
 }
 .chip svg { color: var(--primary); }
-.chip--1 { top: 6%; left: -3%; } .chip--2 { right: -1%; top: 44%; animation-delay: -2s; } .chip--3 { left: 8%; bottom: -5%; animation-delay: -4s; }
+.chip--1 { top: -4%; left: -3%; } .chip--2 { right: -1%; top: 44%; animation-delay: -2s; } .chip--3 { left: 8%; bottom: -5%; animation-delay: -4s; }
 @keyframes bob { 50% { transform: translate3d(0, -12px, 60px); } }
 
 /* ─── 6. Marquee ─── */
@@ -481,4 +481,29 @@ html.theme-anim *, html.theme-anim *::before, html.theme-anim *::after { transit
   .pricing-grid { grid-template-columns: repeat(3, 1fr); max-width: none; }
   .plan--featured { transform: translateY(-12px); }
   .plan--featured:hover { transform: translateY(-17px); }
+}
+
+/* ─── 14. Floating WhatsApp, cookie notice, footer link-button ─── */
+.wa-float { position: fixed; right: var(--s5); bottom: var(--s5); z-index: 900; display: inline-flex; align-items: center; gap: var(--s2); height: 56px; padding: 0 14px; border-radius: 999px; color: #fff; background: #16a34a; box-shadow: 0 10px 24px -8px rgba(22, 163, 74, .7); transition: transform .3s var(--ease), box-shadow .3s, padding .3s var(--ease); }
+.wa-float span { max-width: 0; overflow: hidden; white-space: nowrap; font: 700 var(--fs-sm) var(--font-head); transition: max-width .35s var(--ease); }
+.wa-float:hover, .wa-float:focus-visible { transform: translateY(-3px); box-shadow: 0 14px 30px -8px rgba(22, 163, 74, .85); padding-right: 20px; }
+.wa-float:hover span, .wa-float:focus-visible span { max-width: 9rem; }
+.wa-float::before { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 2px solid #16a34a; animation: wa-ping 2.6s ease-out infinite; pointer-events: none; }
+@keyframes wa-ping { from { opacity: .7; transform: scale(1); } to { opacity: 0; transform: scale(1.35); } }
+.to-top { bottom: calc(var(--s5) + 68px); }
+
+.cookie { position: fixed; left: var(--s5); bottom: var(--s5); z-index: 1300; width: min(440px, calc(100% - 2 * var(--s5))); padding: var(--s5); border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line-strong); box-shadow: var(--shadow-lg); animation: cookie-in .5s var(--ease) both; }
+.cookie[hidden] { display: none; }
+@keyframes cookie-in { from { opacity: 0; transform: translateY(20px); } }
+.cookie h2 { font-size: var(--fs-md); margin-bottom: var(--s2); }
+.cookie p { font-size: var(--fs-sm); color: var(--text-dim); margin-bottom: var(--s4); }
+.cookie a { color: var(--brand-text); text-decoration: underline; text-underline-offset: 3px; }
+.cookie-actions { display: flex; gap: var(--s3); }
+.cookie-actions .btn { flex: 1; }
+.footer-col .link-btn { display: block; background: none; border: 0; padding: .25rem 0; color: var(--text-dim); font: inherit; font-size: var(--fs-sm); text-align: left; transition: color .25s, transform .25s var(--ease); }
+.footer-col .link-btn:hover { color: var(--brand-text); transform: translateX(3px); }
+@media (max-width: 640px) {
+  .cookie { left: var(--s3); right: var(--s3); bottom: var(--s3); width: auto; }
+  .wa-float { right: var(--s4); bottom: var(--s4); }
+  .to-top { right: var(--s4); bottom: calc(var(--s4) + 68px); }
 }

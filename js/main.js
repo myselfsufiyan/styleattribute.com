@@ -11,6 +11,58 @@
   var finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   var header = document.querySelector('.site-header');
 
+  /* ─── Cookie consent + Google Analytics (loads only after "Accept") ─── */
+  var GA_ID = 'G-ECK92HPFKV', CKEY = 'sa-consent', gaLoaded = false;
+  function getConsent() { try { return localStorage.getItem(CKEY); } catch (e) { return null; } }
+  function setConsent(v) { try { localStorage.setItem(CKEY, v); } catch (e) { /* private mode */ } }
+  function loadGA() {
+    if (gaLoaded) return; gaLoaded = true;
+    window['ga-disable-' + GA_ID] = false;
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function () { window.dataLayer.push(arguments); };
+    var s = document.createElement('script');
+    s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA_ID;
+    document.head.appendChild(s);
+    window.gtag('js', new Date()); window.gtag('config', GA_ID);
+  }
+  function clearGA() {
+    window['ga-disable-' + GA_ID] = true;
+    document.cookie.split(';').forEach(function (c) {
+      var n = c.split('=')[0].trim();
+      if (n.indexOf('_ga') !== 0) return;
+      ['', '; domain=' + location.hostname, '; domain=.' + location.hostname.replace(/^www\./, '')].forEach(function (d) {
+        document.cookie = n + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/' + d;
+      });
+    });
+  }
+  var cookieBox = document.createElement('div');
+  cookieBox.className = 'cookie'; cookieBox.hidden = true;
+  cookieBox.setAttribute('role', 'dialog'); cookieBox.setAttribute('aria-labelledby', 'cookie-title');
+  cookieBox.innerHTML = '<h2 id="cookie-title">Cookies</h2><p>We use Google Analytics cookies to understand how this site is used. They are only set if you accept. See our <a href="privacy-policy.html">Privacy Policy</a>.</p><div class="cookie-actions"><button type="button" class="btn btn--ghost btn--sm" data-cookie="denied">Decline</button><button type="button" class="btn btn--primary btn--sm" data-cookie="granted">Accept</button></div>';
+  document.body.appendChild(cookieBox);
+  cookieBox.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-cookie]'); if (!b) return;
+    var v = b.getAttribute('data-cookie');
+    setConsent(v); cookieBox.hidden = true;
+    if (v === 'granted') loadGA(); else clearGA();
+  });
+  [].slice.call(document.querySelectorAll('[data-cookie-settings]')).forEach(function (el) {
+    el.addEventListener('click', function () { cookieBox.hidden = false; cookieBox.querySelector('[data-cookie="granted"]').focus(); });
+  });
+  var consent = getConsent();
+  if (consent === 'granted') loadGA(); else if (consent !== 'denied') cookieBox.hidden = false;
+
+  /* ─── Pricing buttons pre-fill the contact form ─── */
+  [].slice.call(document.querySelectorAll('[data-plan]')).forEach(function (a) {
+    a.addEventListener('click', function () {
+      var sel = document.getElementById('f-service'), msg = document.getElementById('f-msg');
+      if (sel) sel.value = a.getAttribute('data-service');
+      if (msg && (!msg.value || msg.getAttribute('data-auto') === '1')) { msg.value = a.getAttribute('data-msg') + ' '; msg.setAttribute('data-auto', '1'); }
+    });
+  });
+  var msgBox = document.getElementById('f-msg');
+  if (msgBox) msgBox.addEventListener('input', function () { msgBox.removeAttribute('data-auto'); });
+
   /* ─── Footer year ─── */
   var yr = document.getElementById('year');
   if (yr) yr.textContent = new Date().getFullYear();
@@ -190,8 +242,9 @@
         .then(function (res) {
           if (!res.ok) throw new Error('bad status');
           form.reset();
+          if (msgBox) msgBox.removeAttribute('data-auto');
           status.classList.add('ok');
-          status.textContent = 'Thanks! Your message has been sent. We’ll get back to you soon.';
+          status.textContent = 'Thanks! Your message has been sent. We’ll reply by email or phone, usually within one business day.';
         })
         .catch(function () {
           status.classList.add('err');
